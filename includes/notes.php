@@ -5,8 +5,8 @@
  * Notes are regular posts, so they keep one URL scheme, comments, and
  * webmentions. A post is a note when it has any format except standard
  * (aside, gallery, link, image, quote, status, video, audio, chat). Notes stay
- * out of everything that carries the blog and the newsletter: the blog loop,
- * archives, and the main feed. They show up in search results (with a format
+ * out of the blog loop and archives (and archive feeds). They show up in the
+ * main feed (/feed/), titled from their Jetpack SEO title, in search results (with a format
  * filter, see search.php), in the Archive views, in a query block whose Post
  * format filter asks for a non-standard format, on the post format archives,
  * on tag and place archives, and in those archives' own feeds
@@ -138,7 +138,29 @@ function tufte_formats_is_note_archive( WP_Query $query ): bool {
 }
 
 /**
- * Leave notes out of the main blog, archive, and feed queries.
+ * Whether the main feed (/feed/) carries notes alongside essays.
+ *
+ * @since 0.6.0
+ *
+ * @return bool
+ */
+function tufte_formats_notes_in_main_feed(): bool {
+	/**
+	 * Filters whether notes appear in the main feed. Archive feeds (category,
+	 * date, author) leave them out either way.
+	 *
+	 * @since 0.6.0
+	 *
+	 * @param bool $include Default true.
+	 */
+	return (bool) apply_filters( 'tufte_formats_notes_in_main_feed', true );
+}
+
+/**
+ * Leave notes out of the main blog and archive queries, and out of archive feeds.
+ *
+ * The main feed keeps notes (see tufte_formats_notes_in_main_feed()), so
+ * anyone following by RSS gets everything.
  *
  * Search is not here on purpose: notes appear in search results. Tag archives
  * and place archives keep them (see tufte_formats_note_archive_taxonomies()),
@@ -150,6 +172,11 @@ function tufte_formats_is_note_archive( WP_Query $query ): bool {
  */
 function tufte_formats_notes_exclude_main( WP_Query $query ): void {
 	if ( is_admin() || ! $query->is_main_query() || $query->is_singular() || $query->is_tax( 'post_format' ) || tufte_formats_is_note_archive( $query ) ) {
+		return;
+	}
+
+	// The main feed (/feed/) is the follow-everything feed, so notes stay in it.
+	if ( $query->is_feed() && ! $query->is_archive() && tufte_formats_notes_in_main_feed() ) {
 		return;
 	}
 
@@ -327,7 +354,7 @@ function tufte_formats_archive_page_template_hierarchy( array $templates ): arra
 add_filter( 'page_template_hierarchy', 'tufte_formats_archive_page_template_hierarchy' );
 
 /**
- * Notes have no visible title. The generated one is for the admin and the feed.
+ * Notes have no visible title. Feeds give them one (see tufte_formats_notes_feed_title()).
  *
  * @param string $block_content Rendered core/post-title.
  * @return string
@@ -336,6 +363,51 @@ function tufte_formats_notes_hide_title( string $block_content ): string {
 	return tufte_formats_is_note() ? '' : $block_content;
 }
 add_filter( 'render_block_core/post-title', 'tufte_formats_notes_hide_title' );
+
+/**
+ * The title a note carries in feeds.
+ *
+ * Notes have no title of their own, so feeds would show an empty headline.
+ * Use the Jetpack SEO title when there is one, otherwise the note's first
+ * words. A note with a real post title keeps it.
+ *
+ * @since 0.6.0
+ *
+ * @param int|WP_Post|null $post Post, or null for the current post.
+ * @return string Plain text, or '' when the post isn't an untitled note.
+ */
+function tufte_formats_note_feed_title( $post = null ): string {
+	$post = get_post( $post );
+	if ( ! $post instanceof WP_Post || ! tufte_formats_is_note( $post ) || '' !== trim( (string) $post->post_title ) ) {
+		return '';
+	}
+
+	$seo = trim( wp_strip_all_tags( (string) get_post_meta( $post->ID, 'jetpack_seo_html_title', true ) ) );
+	if ( '' !== $seo ) {
+		return $seo;
+	}
+
+	$text = trim( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( strip_shortcodes( excerpt_remove_blocks( (string) $post->post_content ) ) ) ) );
+
+	return wp_trim_words( $text, 10, '…' );
+}
+
+/**
+ * Give untitled notes a title in feeds.
+ *
+ * @param string $title Feed item title.
+ * @return string
+ */
+function tufte_formats_notes_feed_title( $title ) {
+	if ( '' !== trim( (string) $title ) ) {
+		return $title;
+	}
+
+	$generated = tufte_formats_note_feed_title();
+
+	return '' === $generated ? $title : ent2ncr( esc_html( $generated ) );
+}
+add_filter( 'the_title_rss', 'tufte_formats_notes_feed_title' );
 
 /**
  * Notes (any non-standard format) use their own single template: single-format-status.
