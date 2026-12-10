@@ -1,6 +1,6 @@
 === Tufte Formats ===
 Tags: post formats, notes, block theme
-Stable tag: 0.5.0
+Stable tag: 0.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -11,6 +11,11 @@ Post formats as notes for Tufte Blocks sites.
 The full description, tests, and deploy notes live in README.md.
 
 == Changelog ==
+
+= 0.6.0 =
+* The main feed now carries notes alongside essays, so anyone following by RSS gets everything you post. The blog loop, archives, and archive feeds still leave notes out.
+* Untitled notes get a real headline in feeds: their Jetpack SEO title, or their first ten words when they don't have one. Nothing changes on the site, where notes stay title-free.
+* A new `tufte_formats_notes_in_main_feed` filter keeps notes out of the main feed if you'd rather keep it essays only.
 
 = 0.5.0 =
 * An untitled post that starts with a video embed (YouTube, Vimeo, VideoPress, and other video services) or a VideoPress block is now created as a video note, the same way a post that starts with a Video block already was.
